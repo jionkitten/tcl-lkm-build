@@ -1,0 +1,59 @@
+name: build-minlkm
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout builder
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang lld llvm flex bison bc libssl-dev libelf-dev \
+            dwarves make gcc git cpio python3
+
+      - name: Show toolchain versions
+        run: |
+          clang --version
+          ld.lld --version
+          pahole --version
+
+      - name: Clone TCL 5.15.167 kernel source
+        run: |
+          git clone --depth 1 --branch master \
+            https://github.com/TCLOpenSource/mt9653ftv.git kernel
+
+      - name: Configure kernel with device config
+        run: |
+          mkdir -p out
+          gzip -dc device.config.gz > out/.config
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 modules_prepare
+
+      - name: Build minimal module
+        run: |
+          set -o pipefail
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 \
+            M="$PWD" modules KBUILD_MODPOST_WARN=1 V=1 2>&1 | tee build.log
+
+      - name: Show built module metadata
+        run: |
+          ls -l minlkm.ko
+          strings minlkm.ko | grep -E '^(vermagic=|name=|license=|author=|description=|depends=)' || true
+          sha256sum minlkm.ko
+
+      - name: Upload module and build log
+        uses: actions/upload-artifact@v4
+        with:
+          name: minlkm-ko
+          path: |
+            minlkm.ko
+            build.log
