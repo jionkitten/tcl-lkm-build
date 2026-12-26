@@ -1122,3 +1122,8 @@ BUILD_BUG_ON(sizeof(struct role_allow) != 0x10);
 BUILD_BUG_ON(offsetof(struct role_allow, role) != 0x0);
 BUILD_BUG_ON(offsetof(struct role_allow, new_role) != 0x4);
 BUILD_BUG_ON(offsetof(struct role_allow, next) != 0x8);
+    return -EINVAL;
+}
+module_init(layout_probe_init);
+MODULE_LICENSE("GPL");
+MODULE_DESCRIPTION("layout probe - compile only");
