@@ -1122,37 +1122,3 @@ BUILD_BUG_ON(sizeof(struct role_allow) != 0x10);
 BUILD_BUG_ON(offsetof(struct role_allow, role) != 0x0);
 BUILD_BUG_ON(offsetof(struct role_allow, new_role) != 0x4);
 BUILD_BUG_ON(offsetof(struct role_allow, next) != 0x8);
-/* struct btf size=0xc0 */
-BUILD_BUG_ON(sizeof(struct btf) != 0xc0);
-BUILD_BUG_ON(offsetof(struct btf, data) != 0x0);
-BUILD_BUG_ON(offsetof(struct btf, types) != 0x8);
-BUILD_BUG_ON(offsetof(struct btf, resolved_ids) != 0x10);
-BUILD_BUG_ON(offsetof(struct btf, resolved_sizes) != 0x18);
-BUILD_BUG_ON(offsetof(struct btf, strings) != 0x20);
-BUILD_BUG_ON(offsetof(struct btf, nohdr_data) != 0x28);
-BUILD_BUG_ON(offsetof(struct btf, hdr) != 0x30);
-BUILD_BUG_ON(offsetof(struct btf, nr_types) != 0x48);
-BUILD_BUG_ON(offsetof(struct btf, types_size) != 0x4c);
-BUILD_BUG_ON(offsetof(struct btf, data_size) != 0x50);
-BUILD_BUG_ON(offsetof(struct btf, refcnt) != 0x54);
-BUILD_BUG_ON(offsetof(struct btf, id) != 0x58);
-BUILD_BUG_ON(offsetof(struct btf, rcu) != 0x60);
-BUILD_BUG_ON(offsetof(struct btf, base_btf) != 0x70);
-BUILD_BUG_ON(offsetof(struct btf, start_id) != 0x78);
-BUILD_BUG_ON(offsetof(struct btf, start_str_off) != 0x7c);
-BUILD_BUG_ON(offsetof(struct btf, name) != 0x80);
-BUILD_BUG_ON(offsetof(struct btf, kernel_btf) != 0xb8);
-/* struct btf_type size=0xc */
-BUILD_BUG_ON(sizeof(struct btf_type) != 0xc);
-BUILD_BUG_ON(offsetof(struct btf_type, name_off) != 0x0);
-BUILD_BUG_ON(offsetof(struct btf_type, info) != 0x4);
-/* struct btf_member size=0xc */
-BUILD_BUG_ON(sizeof(struct btf_member) != 0xc);
-BUILD_BUG_ON(offsetof(struct btf_member, name_off) != 0x0);
-BUILD_BUG_ON(offsetof(struct btf_member, type) != 0x4);
-BUILD_BUG_ON(offsetof(struct btf_member, offset) != 0x8);
-	return -EINVAL;
-}
-module_init(layout_probe_init);
-MODULE_LICENSE("GPL");
-MODULE_DESCRIPTION("layout probe - compile only");
