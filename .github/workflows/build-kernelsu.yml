@@ -1,0 +1,89 @@
+name: build-kernelsu-route1
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout builder
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            flex bison bc libssl-dev libelf-dev dwarves \
+            make gcc git cpio python3 curl
+
+      - name: Download Android clang r487747c (same as device kernel)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 5 --retry-delay 5 --connect-timeout 30 \
+            -o clang-r487747c.tar.gz \
+            'https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-14.0.0_r1/clang-r487747c.tar.gz'
+          mkdir -p android-clang
+          tar -xzf clang-r487747c.tar.gz -C android-clang
+          echo "$RUNNER_TEMP/android-clang/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/android-clang/bin/clang" --version
+
+      - name: Clone TCL 5.15.167 kernel source
+        run: |
+          git clone --depth 1 --branch master \
+            https://github.com/TCLOpenSource/mt9653ftv.git kernel
+
+      - name: Clone KernelSU v3.3.2 source
+        run: |
+          git clone --branch v3.3.2 \
+            https://github.com/tiann/KernelSU.git KernelSU
+          git -C KernelSU log -1 --format='%H %s'
+          echo "KernelSU commits: $(git -C KernelSU rev-list --count HEAD)"
+
+      - name: Configure kernel with device config
+        run: |
+          export PATH="$RUNNER_TEMP/android-clang/bin:$PATH"
+          mkdir -p out
+          gzip -dc device.config.gz > out/.config
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 olddefconfig
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 modules_prepare
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 headers_install
+          test -f out/usr/include/linux/unistd.h
+          echo "--- SELinux built-in (generates headers) ---"
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 security/selinux/built-in.a
+
+      - name: Build layout probe (compile only, device BTF assertions)
+        run: |
+          export PATH="$RUNNER_TEMP/android-clang/bin:$PATH"
+          set -o pipefail
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 \
+            M="$PWD/route1/probe" modules KBUILD_MODPOST_WARN=1 V=1 2>&1 | tee probe.log
+          ls -l route1/probe/layout_probe.ko
+
+      - name: Build KernelSU LKM
+        run: |
+          export PATH="$RUNNER_TEMP/android-clang/bin:$PATH"
+          set -o pipefail
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 \
+            M="$PWD/KernelSU/kernel" src="$PWD/KernelSU/kernel" \
+            CONFIG_KSU=m modules KBUILD_MODPOST_WARN=1 V=1 2>&1 | tee ksulog
+
+      - name: Collect outputs
+        if: always()
+        run: |
+          set -x
+          find . -maxdepth 4 -name 'kernelsu.ko' -o -name 'kernelsu.mod' -o -name '*.ko' | sort
+          mkdir -p artifact
+          cp -v KernelSU/kernel/kernelsu.ko artifact/kernelsu.ko || true
+          cp -v KernelSU/kernel/kernelsu.mod artifact/kernelsu.mod || true
+          cp -v route1/probe/layout_probe.ko artifact/layout_probe.ko || true
+          cp -v probe.log ksulog artifact/ || true
+          ls -la artifact
+
+      - name: Upload artifact and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: route1-kernelsu
+          path: artifact/
