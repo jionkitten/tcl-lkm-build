@@ -61,6 +61,14 @@ jobs:
             M="$PWD/route1/probe" modules KBUILD_MODPOST_WARN=1 V=1 2>&1 | tee probe.log
           ls -l route1/probe/layout_probe.ko
 
+      - name: Build layout probe v2 (additional KernelSU-used structs)
+        run: |
+          export PATH="$RUNNER_TEMP/android-clang/bin:$PATH"
+          set -o pipefail
+          make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 \
+            M="$PWD/route1/probe_v2" modules KBUILD_MODPOST_WARN=1 V=1 2>&1 | tee probe_v2.log
+          ls -l route1/probe_v2/layout_probe_v2.ko
+
       - name: Build KernelSU LKM
         run: |
           export PATH="$RUNNER_TEMP/android-clang/bin:$PATH"
@@ -78,7 +86,8 @@ jobs:
           cp -v KernelSU/kernel/kernelsu.ko artifact/kernelsu.ko || true
           cp -v KernelSU/kernel/kernelsu.mod artifact/kernelsu.mod || true
           cp -v route1/probe/layout_probe.ko artifact/layout_probe.ko || true
-          cp -v probe.log ksulog artifact/ || true
+          cp -v route1/probe_v2/layout_probe_v2.ko artifact/layout_probe_v2.ko || true
+          cp -v probe.log probe_v2.log ksulog artifact/ || true
           ls -la artifact
 
       - name: Upload artifact and logs
