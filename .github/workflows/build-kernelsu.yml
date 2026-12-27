@@ -31,15 +31,23 @@ jobs:
 
       - name: Clone TCL 5.15.167 kernel source
         run: |
-          git clone --depth 1 --branch master \
-            https://github.com/TCLOpenSource/mt9653ftv.git kernel
+          # Pinned commit: kernel 5.15.167, matches device vermagic
+          # "5.15.167-android14-11-gc902ae99b851-dirty" (g500226978806).
+          mkdir kernel
+          git -C kernel init -q
+          git -C kernel remote add origin https://github.com/TCLOpenSource/mt9653ftv.git
+          git -C kernel fetch --depth 1 origin 500226978806dac3f2a8be4ffc0f252ab485a390
+          git -C kernel checkout -q --detach FETCH_HEAD
+          git -C kernel log -1 --format='%H %s'
 
       - name: Clone KernelSU v3.3.2 source
         run: |
-          git clone --branch v3.3.2 \
-            https://github.com/tiann/KernelSU.git KernelSU
+          mkdir KernelSU
+          git -C KernelSU init -q
+          git -C KernelSU remote add origin https://github.com/tiann/KernelSU.git
+          git -C KernelSU fetch --depth 1 origin fdd2012b811825045f757d6dc502707558f140f7
+          git -C KernelSU checkout -q --detach FETCH_HEAD
           git -C KernelSU log -1 --format='%H %s'
-          echo "KernelSU commits: $(git -C KernelSU rev-list --count HEAD)"
 
       - name: Configure kernel with device config
         run: |
@@ -58,16 +66,16 @@ jobs:
           export PATH="$RUNNER_TEMP/android-clang/bin:$PATH"
           set -o pipefail
           make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 \
-            M="$PWD/route1/probe" modules KBUILD_MODPOST_WARN=1 V=1 2>&1 | tee probe.log
-          ls -l route1/probe/layout_probe.ko
+            M="$PWD/probe" modules KBUILD_MODPOST_WARN=1 V=1 2>&1 | tee probe.log
+          ls -l probe/layout_probe.ko
 
       - name: Build layout probe v2 (additional KernelSU-used structs)
         run: |
           export PATH="$RUNNER_TEMP/android-clang/bin:$PATH"
           set -o pipefail
           make -C kernel O="$PWD/out" ARCH=arm64 LLVM=1 \
-            M="$PWD/route1/probe_v2" modules KBUILD_MODPOST_WARN=1 V=1 2>&1 | tee probe_v2.log
-          ls -l route1/probe_v2/layout_probe_v2.ko
+            M="$PWD/probe_v2" modules KBUILD_MODPOST_WARN=1 V=1 2>&1 | tee probe_v2.log
+          ls -l probe_v2/layout_probe_v2.ko
 
       - name: Build KernelSU LKM
         run: |
@@ -85,8 +93,8 @@ jobs:
           mkdir -p artifact
           cp -v KernelSU/kernel/kernelsu.ko artifact/kernelsu.ko || true
           cp -v KernelSU/kernel/kernelsu.mod artifact/kernelsu.mod || true
-          cp -v route1/probe/layout_probe.ko artifact/layout_probe.ko || true
-          cp -v route1/probe_v2/layout_probe_v2.ko artifact/layout_probe_v2.ko || true
+          cp -v probe/layout_probe.ko artifact/layout_probe.ko || true
+          cp -v probe_v2/layout_probe_v2.ko artifact/layout_probe_v2.ko || true
           cp -v probe.log probe_v2.log ksulog artifact/ || true
           ls -la artifact
 
